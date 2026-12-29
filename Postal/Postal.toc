@@ -1,7 +1,7 @@
-## Interface: 30300
+## Interface: 50400
 ## Version: 3.3.2
 ## Title: Postal
-## Author: Xinhuan
+## Author: Sirus
 ## X-Credits: Ammo, Rabbit, Grennon, Mikk
 ## X-Category: Mail
 ## Notes: |@Version: 4@|Postal: Enhanced Mailbox support

@@ -8,27 +8,7 @@ Postal_OpenAll.description2 = L[ [[|cFFFFCC00*|r Simple filters are available fo
 |cFFFFCC00*|r OpenAll will skip CoD mails and mails from Blizzard.
 |cFFFFCC00*|r Disable the Verbose option to stop the chat spam while opening mail.]] ]
 
-local mailIndex, attachIndex
-local lastItem, lastNumAttach, lastNumGold
-local wait
-local button
-local Postal_OpenAllMenuButton
-local skipFlag
-local invFull
-local openAllOverride
-
-local updateFrame = CreateFrame("Frame")
-updateFrame:Hide()
-updateFrame:SetScript("OnShow", function(self)
-	self.time = Postal.db.profile.OpenSpeed
-end)
-updateFrame:SetScript("OnUpdate", function(self, elapsed)
-	self.time = self.time - elapsed
-	if self.time <= 0 then
-		self:Hide()
-		Postal_OpenAll:ProcessNext()
-	end
-end)
+local button, Postal_OpenAllMenuButton
 
 function Postal_OpenAll:OnEnable()
 	if not button then
@@ -60,7 +40,6 @@ function Postal_OpenAll:OnEnable()
 		Postal_OpenAllMenuButton:SetFrameLevel(Postal_OpenAllMenuButton:GetFrameLevel() + 1)
 	end
 
-	self:RegisterEvent("MAIL_SHOW")
 	-- For enabling after a disable
 	Postal_OpenAllMenuButton:SetScript("OnHide", Postal_DropDownMenu.HideMenu)
 	if OpenAllMailButton then
@@ -79,185 +58,43 @@ function Postal_OpenAll:OnDisable()
 	Postal_OpenAllMenuButton:Hide()
 end
 
-function Postal_OpenAll:MAIL_SHOW()
-	self:RegisterEvent("MAIL_CLOSED", "Reset")
-	self:RegisterEvent("PLAYER_LEAVING_WORLD", "Reset")
+local function MatchesFilters(mail, options)
+	local mailType = Postal:GetMailType(mail.subject)
+	if mailType == "NonAHMail" then return mail.count == 0 or options.Attachments end
+	local _, faction = UnitFactionGroup("player")
+	if not faction or not mail.sender or not mail.sender:find(faction, 1, true) then
+		mailType = "Neutral"..mailType
+	end
+	return options[mailType]
 end
 
 function Postal_OpenAll:OpenAll()
-	mailIndex = GetInboxNumItems() or 0
-	attachIndex = ATTACHMENTS_MAX_RECEIVE
-	invFull = nil
-	skipFlag = false
-	lastItem = false
-	lastNumAttach = nil
-	lastNumGold = nil
-	wait = false
-	openAllOverride = IsShiftKeyDown()
-	if mailIndex == 0 then
-		return
+	if not self:IsEnabled() or not Postal:CanUseInbox() then return end
+	local count = GetInboxNumItems() or 0
+	local override = IsShiftKeyDown()
+	local options = Postal.db.profile.OpenAll
+	local messages = {}
+	local skipped
+	for index = 1, count do
+		local mail = Postal:ReadMail(index)
+		if not mail then
+			skipped = true
+		elseif override or MatchesFilters(mail, options) then
+			messages[index] = mail
+		end
 	end
-
-	Postal:DisableInbox(1)
-	button:SetText(L["In Progress"])
-
-	self:RegisterEvent("UI_ERROR_MESSAGE")
-	self:ProcessNext()
+	if skipped then Postal:Print(L["Some Messages May Have Been Skipped."]) end
+	Postal:StartBatch(self, messages, count, false, L["Processing Message"])
 end
 
-function Postal_OpenAll:ProcessNext()
-	if mailIndex > 0 then
-		-- Check if we need to wait for the mailbox to change
-		if wait then
-			local attachCount, goldCount = Postal:CountItemsAndMoney()
-			if lastNumGold ~= goldCount then
-				-- Process next mail, gold has been taken
-				wait = false
-				mailIndex = mailIndex - 1
-				attachIndex = ATTACHMENTS_MAX_RECEIVE
-				return self:ProcessNext() -- tail call
-			elseif lastNumAttach ~= attachCount then
-				-- Process next item, an attachment has been taken
-				wait = false
-				attachIndex = attachIndex - 1
-				if lastItem then
-					-- The item taken was the last item, process next mail
-					lastItem = false
-					mailIndex = mailIndex - 1
-					attachIndex = ATTACHMENTS_MAX_RECEIVE
-					return self:ProcessNext() -- tail call
-				end
-			else
-				-- Wait longer until something in the mailbox changes
-				updateFrame:Show()
-				return
-			end
-		end
-
-		local sender, msgSubject, msgMoney, msgCOD, _, msgItem, _, _, msgText, _, isGM = select(3, GetInboxHeaderInfo(mailIndex))
-
-		-- Skip mail if it contains a CoD or if its from a GM
-		if (msgCOD and msgCOD > 0) or (isGM) then
-			skipFlag = true
-			mailIndex = mailIndex - 1
-			attachIndex = ATTACHMENTS_MAX_RECEIVE
-			return self:ProcessNext() -- tail call
-		end
-
-		-- Filter by mail type
-		local mailType = Postal:GetMailType(msgSubject)
-		if mailType == "NonAHMail" then
-			-- Skip player sent mail with attachments according to user options
-			if not (openAllOverride or Postal.db.profile.OpenAll.Attachments) and msgItem then
-				mailIndex = mailIndex - 1
-				attachIndex = ATTACHMENTS_MAX_RECEIVE
-				return self:ProcessNext() -- tail call
-			end
-		else
-			-- AH mail, check if its from faction or neutral AH
-			local factionEnglish, factionLocale = UnitFactionGroup("player")
-			if not strfind(sender, factionLocale) then
-				mailType = "Neutral"..mailType
-			end
-			-- Skip AH mail types according to user options
-			if not (openAllOverride or Postal.db.profile.OpenAll[mailType]) then
-				mailIndex = mailIndex - 1
-				attachIndex = ATTACHMENTS_MAX_RECEIVE
-				return self:ProcessNext() -- tail call
-			end
-		end
-
-		-- Print message on next mail
-		if Postal.db.profile.OpenAll.SpamChat and attachIndex == ATTACHMENTS_MAX_RECEIVE then
-			local moneyString = msgMoney > 0 and " ["..Postal:GetMoneyString(msgMoney).."]" or ""
-			Postal:Print(format("%s %d: %s%s", L["Processing Message"], mailIndex, msgSubject or "", moneyString))
-		end
-
-		-- Find next attachment index backwards
-		while attachIndex > 0 and not HasInboxItem(mailIndex, attachIndex) do
-			attachIndex = attachIndex - 1
-		end
-
-		-- Check for free bag space
-		if attachIndex > 0 and not invFull and Postal.db.profile.OpenAll.KeepFreeSpace>0 then
-			local free=0
-			for bag=0,NUM_BAG_SLOTS do
-				local bagFree,bagFam = GetContainerNumFreeSlots(bag)
-				if bagFam==0 then
-					free = free + bagFree
-				end
-			end
-			if free <= Postal.db.profile.OpenAll.KeepFreeSpace then
-				invFull = true
-				Postal:Print(format(L["Not taking more items as there are now only %d regular bagslots free."], free))
-			end
-		end
-
-		if attachIndex > 0 and not invFull then
-			-- If there's attachments, take the item
-			--Postal:Print("Getting Item from Message "..mailIndex..", "..attachIndex)
-			TakeInboxItem(mailIndex, attachIndex)
-
-			lastNumAttach, lastNumGold = Postal:CountItemsAndMoney()
-			wait = true
-			-- Find next attachment index backwards
-			local attachIndex2 = attachIndex - 1
-			while attachIndex2 > 0 and not HasInboxItem(mailIndex, attachIndex2) do
-				attachIndex2 = attachIndex2 - 1
-			end
-			if attachIndex2 == 0 and msgMoney == 0 then lastItem = true end
-
-			updateFrame:Show()
-		elseif msgMoney > 0 then
-			-- No attachments, but there is money
-			--Postal:Print("Getting Gold from Message "..mailIndex)
-			TakeInboxMoney(mailIndex)
-
-			lastNumAttach, lastNumGold = Postal:CountItemsAndMoney()
-			wait = true
-
-			updateFrame:Show()
-		else
-			-- Mail has no item or money, go to next mail
-			mailIndex = mailIndex - 1
-			attachIndex = ATTACHMENTS_MAX_RECEIVE
-			return self:ProcessNext() -- tail call
-		end
-
-	else
-		-- Reached the end of opening all selected mail
-		if IsAddOnLoaded("MrPlow") then
-			if MrPlow.DoStuff then
-				MrPlow:DoStuff("stack")
-			elseif MrPlow.ParseInventory then -- Backwards compat
-				MrPlow:ParseInventory()
-			end
-		end
-		if skipFlag then Postal:Print(L["Some Messages May Have Been Skipped."]) end
-		self:Reset()
-	end
+function Postal_OpenAll:SetRunning(running)
+	button:SetText(running and L["In Progress"] or L["Open All"])
+	button:SetEnabled(not running)
+	Postal_OpenAllMenuButton:SetEnabled(not running)
 end
 
-function Postal_OpenAll:Reset(event)
-	updateFrame:Hide()
-	self:UnregisterEvent("UI_ERROR_MESSAGE")
-	button:SetText(L["Open All"])
-	Postal:DisableInbox()
-	InboxFrame_Update()
-	if event == "MAIL_CLOSED" or event == "PLAYER_LEAVING_WORLD" then
-		self:UnregisterEvent("MAIL_CLOSED")
-		self:UnregisterEvent("PLAYER_LEAVING_WORLD")
-	end
-end
-
-function Postal_OpenAll:UI_ERROR_MESSAGE(event, error_message)
-	if error_message == ERR_INV_FULL then
-		invFull = true
-		wait = false
-	elseif error_message == ERR_ITEM_MAX_COUNT then
-		attachIndex = attachIndex - 1
-		wait = false
-	end
+function Postal_OpenAll:Reset()
+	if Postal.batch and Postal.batch.owner == self then Postal:EndBatch() end
 end
 
 function Postal_OpenAll.SetKeepFreeSpace(dropdownbutton, arg1)
@@ -273,9 +110,11 @@ function Postal_OpenAll.ModuleMenu(self, level)
 	if level == 1 + self.levelAdjust then
 		info.text = L["Open All"]
 		info.func = function() CloseDropDownMenus() Postal_OpenAll:OpenAll() end
+		info.disabled = not Postal_OpenAll:IsEnabled() or not Postal:CanUseInbox()
 		info.notCheckable = 1
 		UIDropDownMenu_AddButton(info, level)
 
+		info.disabled = nil
 		info.hasArrow = 1
 		info.keepShownOnClick = 1
 		info.func = self.UncheckHack

@@ -9,19 +9,20 @@ function Postal_Rake:OnEnable()
 	self:RegisterEvent("MAIL_SHOW")
 end
 
--- Disabling modules unregisters all events/hook automatically
---function Postal_Rake:OnDisable()
---end
+function Postal_Rake:OnDisable()
+	money = nil
+end
 
 function Postal_Rake:MAIL_SHOW()
-	money = GetMoney()
+	money = money or GetMoney()
 	self:RegisterEvent("MAIL_CLOSED")
 end
 
 function Postal_Rake:MAIL_CLOSED()
 	self:UnregisterEvent("MAIL_CLOSED")
-	money = GetMoney() - money
-	if money > 0 then
-		Postal:Print(L["Collected"].." "..Postal:GetMoneyString(money))
+	local collected = GetMoney() - (money or GetMoney())
+	money = nil
+	if collected > 0 then
+		Postal:Print(L["Collected"].." "..Postal:GetMoneyString(collected))
 	end
 end

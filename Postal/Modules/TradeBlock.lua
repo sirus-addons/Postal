@@ -7,27 +7,35 @@ function Postal_TradeBlock:OnEnable()
 	self:RegisterEvent("MAIL_SHOW")
 end
 
+local tradesBlocked, petitionRegistered
+
 function Postal_TradeBlock:OnDisable()
-	-- Disabling modules unregisters all events/hook automatically
-	SetCVar("BlockTrades", 0)
-	ClosePetition()
-	PetitionFrame:RegisterEvent("PETITION_SHOW")
+	self:Reset()
 end
 
 function Postal_TradeBlock:MAIL_SHOW()
-	PetitionFrame:UnregisterEvent("PETITION_SHOW")
-	if IsAddOnLoaded("Lexan") then return end
+	if tradesBlocked or petitionRegistered or IsAddOnLoaded("Lexan") then return end
+	if PetitionFrame and PetitionFrame:IsEventRegistered("PETITION_SHOW") then
+		PetitionFrame:UnregisterEvent("PETITION_SHOW")
+		petitionRegistered = true
+	end
 	if GetCVar("BlockTrades") == "0" then
+		SetCVar("BlockTrades", 1)
+		tradesBlocked = true
+	end
+	if tradesBlocked or petitionRegistered then
 		self:RegisterEvent("MAIL_CLOSED", "Reset")
 		self:RegisterEvent("PLAYER_LEAVING_WORLD", "Reset")
-		SetCVar("BlockTrades", 1)
 	end
 end
 
 function Postal_TradeBlock:Reset()
 	self:UnregisterEvent("MAIL_CLOSED")
 	self:UnregisterEvent("PLAYER_LEAVING_WORLD")
-	SetCVar("BlockTrades", 0)
-	ClosePetition()
-	PetitionFrame:RegisterEvent("PETITION_SHOW")
+	if tradesBlocked and GetCVar("BlockTrades") == "1" then SetCVar("BlockTrades", 0) end
+	if petitionRegistered then
+		ClosePetition()
+		PetitionFrame:RegisterEvent("PETITION_SHOW")
+	end
+	tradesBlocked, petitionRegistered = nil, nil
 end
