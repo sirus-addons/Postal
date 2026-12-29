@@ -8,18 +8,24 @@ Postal_BlackBook.description2 = L[ [[|cFFFFCC00*|r This module will list your co
 local Postal_BlackBookButton
 local numFriendsOnList = 0
 local sorttable = {}
+local guildNames, guildRanks = {}, {}
 local ignoresortlocale = {
 	["koKR"] = true,
 	["zhCN"] = true,
 	["zhTW"] = true,
 }
 local enableAltsMenu
-local sentName, sentBook, previousAutoComplete, previousHistory
+local sentName, sentBook, previousAutoComplete, previousContext, previousHistory
 local Upper = utf8 and utf8.upper or strupper
 local Postal_BlackBook_Autocomplete_Flags = {
 	include = AUTOCOMPLETE_FLAG_ALL,
 	exclude = AUTOCOMPLETE_FLAG_NONE,
 }
+
+local function RecipientName(name)
+	if not name or not strfind(name, "-", 1, true) then return name end
+	return Ambiguate(name, "none")
+end
 
 function Postal_BlackBook:OnEnable()
 	if not Postal_BlackBookButton then
@@ -43,6 +49,8 @@ function Postal_BlackBook:OnEnable()
 	end
 
 	previousAutoComplete = SendMailNameEditBox.autoCompleteParams
+	previousContext = SendMailNameEditBox.autoCompleteContext
+	SendMailNameEditBox.autoCompleteContext = "none"
 	previousHistory = SendMailNameEditBox.GetHistoryLines and SendMailNameEditBox:GetHistoryLines() or 0
 	SendMailNameEditBox:SetHistoryLines(15)
 	self:SecureHook("SendMailFrame_SendMail")
@@ -75,6 +83,9 @@ function Postal_BlackBook:OnDisable()
 	self:Reset()
 	SendMailNameEditBox:SetHistoryLines(previousHistory or 0)
 	Postal_BlackBookButton:Hide()
+	if SendMailNameEditBox.autoCompleteContext == "none" then
+		SendMailNameEditBox.autoCompleteContext = previousContext
+	end
 	if SendMailNameEditBox.autoCompleteParams == Postal_BlackBook_Autocomplete_Flags then
 		SendMailNameEditBox.autoCompleteParams = previousAutoComplete or AUTOCOMPLETE_LIST.MAIL
 	end
@@ -88,6 +99,8 @@ end
 
 function Postal_BlackBook:Reset(event)
 	sentName, sentBook = nil, nil
+	wipe(guildNames)
+	wipe(guildRanks)
 	self:UnregisterEvent("MAIL_CLOSED")
 	self:UnregisterEvent("PLAYER_LEAVING_WORLD")
 end
@@ -149,13 +162,13 @@ function Postal_BlackBook:MAIL_FAILED()
 end
 
 function Postal_BlackBook:MAIL_SEND_SUCCESS()
-	local name = sentBook == Postal.db.profile.BlackBook and sentName
+	local name = sentBook == Postal.db.profile.BlackBook and RecipientName(sentName)
 	sentName, sentBook = nil, nil
 	if not name or name == "" then return end
 	SendMailNameEditBox:AddHistoryLine(name)
 	local db = Postal.db.profile.BlackBook.recent
-	for k = 1, #db do
-		if name == db[k] then tremove(db, k) break end
+	for k = #db, 1, -1 do
+		if name == RecipientName(db[k]) then tremove(db, k) end
 	end
 	tinsert(db, 1, name)
 	for k = #db, 11, -1 do
@@ -174,7 +187,7 @@ end
 
 function Postal_BlackBook:MailFrameTab_OnClick(button, tab)
 	if Postal.db.profile.BlackBook.AutoFill and (tab or button and button:GetID()) == 2 then
-		local name = Postal.db.profile.BlackBook.recent[1]
+		local name = RecipientName(Postal.db.profile.BlackBook.recent[1])
 		if name and SendMailNameEditBox:GetText() == "" then
 			SendMailNameEditBox:SetText(name)
 			SendMailNameEditBox:HighlightText()
@@ -198,7 +211,7 @@ end
 -- Hook player name autocomplete to look in our dbs first
 function Postal_BlackBook:AutoCompleteEditBox_AddHighlightedText(editbox, text)
 	local db = Postal.db.profile.BlackBook
-	if editbox ~= SendMailNameEditBox or not db.UseAutoComplete or not text or text == "" then return end
+	if editbox ~= SendMailNameEditBox or not db.UseAutoComplete or not text or text == "" or strfind(text, "-", 1, true) then return end
 
 	local textlen = strlen(text)
 	text = Upper(text)
@@ -225,7 +238,7 @@ function Postal_BlackBook:AutoCompleteEditBox_AddHighlightedText(editbox, text)
 	if not newname and db.AutoCompleteRecent then
 		local db2 = db.recent
 		for j = 1, #db2 do
-			local name = db2[j]
+			local name = RecipientName(db2[j])
 			if strfind(Upper(name), text, 1, 1) == 1 then
 				newname = name
 				break
@@ -237,7 +250,7 @@ function Postal_BlackBook:AutoCompleteEditBox_AddHighlightedText(editbox, text)
 	if not newname and db.AutoCompleteContacts then
 		local db2 = db.contacts
 		for j = 1, #db2 do
-			local name = db2[j]
+			local name = RecipientName(db2[j])
 			if strfind(Upper(name), text, 1, 1) == 1 then
 				newname = name
 				break
@@ -247,6 +260,8 @@ function Postal_BlackBook:AutoCompleteEditBox_AddHighlightedText(editbox, text)
 
 	-- Set our match if we found one (overriding Blizzard's match if there's one)
 	if newname then
+		local short, realm = strsplit("-", newname, 2)
+		if realm and Upper(short) == text then return end
 		editbox:SetText(newname)
 		editbox:HighlightText(textlen, -1)
 		editbox:SetCursorPosition(textlen)
@@ -254,31 +269,42 @@ function Postal_BlackBook:AutoCompleteEditBox_AddHighlightedText(editbox, text)
 end
 
 function Postal_BlackBook.SetSendMailName(dropdownbutton, arg1, arg2, checked)
-	SendMailNameEditBox:SetText(arg1)
+	local name = RecipientName(arg1)
+	if not name or name == "" then return end
+	SendMailNameEditBox:SetText(name)
 	local express = Postal:GetModule("Express", true)
-	if express and express:IsEnabled() then express:SelectRecipient(arg1) end
+	if express and express:IsEnabled() then
+		express:SelectRecipient(SendMailNameEditBox:GetText() == name and name or nil)
+	end
 	if SendMailNameEditBox:HasFocus() then SendMailSubjectEditBox:SetFocus() end
 	CloseDropDownMenus()
 end
 
 function Postal_BlackBook.AddContact(dropdownbutton, arg1, arg2, checked)
-	local name = strtrim(SendMailNameEditBox:GetText())
+	local name = RecipientName(strtrim(SendMailNameEditBox:GetText()))
 	if name == "" then return end
 	local db = Postal.db.profile.BlackBook.contacts
 	for k = 1, #db do
-		if name == db[k] then return end
+		if name == RecipientName(db[k]) then return end
 	end
 	tinsert(db, name)
 	table.sort(db)
 end
 
 function Postal_BlackBook.RemoveContact(dropdownbutton, arg1, arg2, checked)
-	local name = strtrim(SendMailNameEditBox:GetText())
+	local name = RecipientName(strtrim(SendMailNameEditBox:GetText()))
 	if name == "" then return end
 	local db = Postal.db.profile.BlackBook.contacts
 	for k = 1, #db do
-		if name == db[k] then tremove(db, k) return end
+		if name == RecipientName(db[k]) then tremove(db, k) return end
 	end
+end
+
+local function AddGuildMember(info, level, name)
+	info.text = name.." |cffffd200("..guildRanks[name]..")|r"
+	info.func = Postal_BlackBook.SetSendMailName
+	info.arg1 = name
+	UIDropDownMenu_AddButton(info, level)
 end
 
 function Postal_BlackBook.BlackBookMenu(self, level)
@@ -296,9 +322,9 @@ function Postal_BlackBook.BlackBookMenu(self, level)
 
 		local db = Postal.db.profile.BlackBook.contacts
 		for i = 1, #db do
-			info.text = db[i]
+			info.text = RecipientName(db[i])
 			info.func = Postal_BlackBook.SetSendMailName
-			info.arg1 = db[i]
+			info.arg1 = info.text
 			UIDropDownMenu_AddButton(info, level)
 		end
 
@@ -364,9 +390,9 @@ function Postal_BlackBook.BlackBookMenu(self, level)
 			local db = Postal.db.profile.BlackBook.recent
 			if #db == 0 then return end
 			for i = 1, #db do
-				info.text = db[i]
+				info.text = RecipientName(db[i])
 				info.func = Postal_BlackBook.SetSendMailName
-				info.arg1 = db[i]
+				info.arg1 = info.text
 				UIDropDownMenu_AddButton(info, level)
 			end
 
@@ -418,6 +444,7 @@ function Postal_BlackBook.BlackBookMenu(self, level)
 			wipe(sorttable)
 			local seen = {}
 			local function AddName(name)
+				name = RecipientName(name)
 				if name and name ~= "" and not seen[name] then
 					sorttable[#sorttable + 1] = name
 					seen[name] = true
@@ -458,28 +485,28 @@ function Postal_BlackBook.BlackBookMenu(self, level)
 			end
 		elseif UIDROPDOWNMENU_MENU_VALUE == "guild" then
 			if not IsInGuild() then return end
-			wipe(sorttable)
+			wipe(guildNames)
+			wipe(guildRanks)
 			for i = 1, GetNumGuildMembers(true) or 0 do
 				local name, rank = GetGuildRosterInfo(i)
-				if name and name ~= "" then
-					sorttable[#sorttable + 1] = name.." |cffffd200("..(rank or "")..")|r"
+				name = RecipientName(name)
+				if name and name ~= "" and not guildRanks[name] then
+					guildNames[#guildNames + 1] = name
+					guildRanks[name] = rank or ""
 				end
 			end
-			local numFriends = #sorttable
-			if not ignoresortlocale[GetLocale()] then table.sort(sorttable) end
-			if numFriends > 0 and numFriends <= 25 then
-				for i = 1, numFriends do
-					info.text = sorttable[i]
-					info.func = Postal_BlackBook.SetSendMailName
-					info.arg1 = strmatch(sorttable[i], "(.*) |cffffd200")
-					UIDropDownMenu_AddButton(info, level)
+			local count = #guildNames
+			if not ignoresortlocale[GetLocale()] then table.sort(guildNames) end
+			if count <= 25 then
+				for i = 1, count do
+					AddGuildMember(info, level, guildNames[i])
 				end
-			elseif numFriends > 25 then
+			else
 				-- More than 25 people, split the list into multiple sublists of 25
 				info.hasArrow = 1
 				info.keepShownOnClick = 1
 				info.func = self.UncheckHack
-				for i = 1, math.ceil(numFriends/25) do
+				for i = 1, math.ceil(count/25) do
 					info.text  = L["Part %d"]:format(i)
 					info.value = "gpart"..i
 					UIDropDownMenu_AddButton(info, level)
@@ -517,13 +544,8 @@ function Postal_BlackBook.BlackBookMenu(self, level)
 
 		elseif strfind(UIDROPDOWNMENU_MENU_VALUE, "gpart") then
 			local startIndex = tonumber(strmatch(UIDROPDOWNMENU_MENU_VALUE, "gpart(%d+)")) * 25 - 24
-			local endIndex = math.min(startIndex+24, #sorttable)
-			for i = startIndex, endIndex do
-				local name = sorttable[i]
-				info.text = sorttable[i]
-				info.func = Postal_BlackBook.SetSendMailName
-				info.arg1 = strmatch(sorttable[i], "(.*) |cffffd200")
-				UIDropDownMenu_AddButton(info, level)
+			for i = startIndex, math.min(startIndex+24, #guildNames) do
+				AddGuildMember(info, level, guildNames[i])
 			end
 		end
 
