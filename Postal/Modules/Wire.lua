@@ -36,7 +36,7 @@ function Postal_Wire:onValueChangedFunc()
 		if money and money > 0 then
 			local gold = floor(money / 10000)
 			local silver = floor((money - gold * 10000) / 100)
-			local copper = mod(money, 100)
+			local copper = money % 100
 			if GetLocale() == "ruRU" then
 				if gold > 0 then
 					SendMailSubjectEditBox:SetText(format("[%dз %dс %dм]", gold, silver, copper))

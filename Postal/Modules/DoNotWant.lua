@@ -4,19 +4,14 @@ local L = LibStub("AceLocale-3.0"):GetLocale("Postal")
 Postal_DoNotWant.description = L["Shows a clickable visual icon as to whether a mail will be returned or deleted on expiry."]
 
 local _G = getfenv(0)
-local selectedID
-local selectedIDmoney
 local icons = {}
 
 StaticPopupDialogs["POSTAL_DELETE_MAIL"] = {
 	text = DELETE_MAIL_CONFIRMATION,
 	button1 = ACCEPT,
 	button2 = CANCEL,
-	OnAccept = function(self)
-		DeleteInboxItem(selectedID)
-		selectedID = nil
-		--HideUIPanel(OpenMailFrame)
-	end,
+	OnAccept = Postal.AcceptMailAction,
+	OnCancel = Postal.CancelMailAction,
 	showAlert = 1,
 	timeout = 0,
 	hideOnEscape = 1
@@ -26,13 +21,10 @@ StaticPopupDialogs["POSTAL_DELETE_MONEY"] = {
 	text = DELETE_MONEY_CONFIRMATION,
 	button1 = ACCEPT,
 	button2 = CANCEL,
-	OnAccept = function(self)
-		DeleteInboxItem(selectedID)
-		selectedID = nil
-		--HideUIPanel(OpenMailFrame)
-	end,
+	OnAccept = Postal.AcceptMailAction,
+	OnCancel = Postal.CancelMailAction,
 	OnShow = function(self)
-		MoneyFrame_Update(self.moneyFrame, selectedIDmoney)
+		MoneyFrame_Update(self.moneyFrame, self.data.money)
 	end,
 	hasMoneyFrame = 1,
 	showAlert = 1,
@@ -40,32 +32,47 @@ StaticPopupDialogs["POSTAL_DELETE_MONEY"] = {
 	hideOnEscape = 1
 }
 
-function Postal_DoNotWant.Click(self, button, down)
-	selectedID = self.id + (InboxFrame.pageNum-1)*INBOXITEMS_TO_DISPLAY
-	local packageIcon, stationeryIcon, sender, subject, money, CODAmount, daysLeft, itemCount, wasRead, wasReturned, textCreated, canReply = GetInboxHeaderInfo(selectedID)
-	selectedIDmoney = money
-	local firstAttachName
-	for i = 1, ATTACHMENTS_MAX_RECEIVE do
-		firstAttachName = GetInboxItem(selectedID, i)
-		if firstAttachName then break end
-	end
-	if InboxItemCanDelete(selectedID) then
-		if firstAttachName then
-			StaticPopup_Show("POSTAL_DELETE_MAIL", firstAttachName)
+StaticPopupDialogs["POSTAL_DELETE_EMPTY"] = {
+	text = MAIL_FAST_DELETE_CONFIRMATION,
+	button1 = YES,
+	button2 = CANCEL,
+	OnAccept = Postal.AcceptMailAction,
+	OnCancel = Postal.CancelMailAction,
+	showAlert = 1,
+	timeout = 0,
+	hideOnEscape = 1
+}
+
+function Postal_DoNotWant.Click(self)
+	if not Postal:CanUseInbox() then return end
+	local index = self.id + ((InboxFrame.pageNum or 1) - 1) * INBOXITEMS_TO_DISPLAY
+	local count, page = GetInboxNumItems(), InboxFrame.pageNum
+	if not count or index > count then return end
+	local mail = Postal:ReadMail(index)
+	if not mail or mail.gm then return end
+	local deleting = not not InboxItemCanDelete(index)
+	local function Accept()
+		if not Postal_DoNotWant:IsEnabled() then return end
+		if page ~= InboxFrame.pageNum or not Postal:SelectionValid({[index] = mail}, count) or deleting ~= (not not InboxItemCanDelete(index)) then
+			Postal:Print(L["The inbox changed. Select the messages again."])
 			return
-		elseif money and money > 0 then
-			StaticPopup_Show("POSTAL_DELETE_MONEY")
-			return
-		else
-			DeleteInboxItem(selectedID)
 		end
-	else
-		local index = selectedID
-		StaticPopup_Hide("COD_CONFIRMATION")
-		StaticPopup_Show("POSTAL_RETURN_MAIL", nil, nil, function() ReturnInboxItem(index) end)
+		if OpenMailFrame:IsShown() then CloseOpenMailFrame() end
+		if deleting then DeleteInboxItem(index) else ReturnInboxItem(index) end
 	end
-	selectedID = nil
-	--HideUIPanel(OpenMailFrame)
+	StaticPopup_Hide("COD_CONFIRMATION")
+	if not deleting then
+		if not mail.returned then Postal:ConfirmMailAction("POSTAL_RETURN_MAIL", Accept) end
+	elseif mail.count > 0 then
+		local item = mail.count == 1 and GetInboxItem(index, (next(mail.items)))
+		local label = item or format(L["Items to delete: %d"], mail.count)
+		if mail.money > 0 then label = label.." + "..Postal:GetMoneyString(mail.money) end
+		Postal:ConfirmMailAction("POSTAL_DELETE_MAIL", Accept, label)
+	elseif mail.money > 0 then
+		Postal:ConfirmMailAction("POSTAL_DELETE_MONEY", Accept, nil, mail.money)
+	else
+		Postal:ConfirmMailAction("POSTAL_DELETE_EMPTY", Accept)
+	end
 end
 
 function Postal_DoNotWant:OnEnable()
@@ -92,9 +99,11 @@ function Postal_DoNotWant:OnEnable()
 	end
 
 	self:SecureHook("InboxFrame_Update")
+	self:InboxFrame_Update()
 end
 
 function Postal_DoNotWant:OnDisable()
+	Postal:CancelMailDialogs()
 	if self:IsHooked("InboxFrame_Update") then
 		self:Unhook("InboxFrame_Update")
 	end
@@ -105,9 +114,9 @@ end
 
 function Postal_DoNotWant:InboxFrame_Update()
 	for i = 1, INBOXITEMS_TO_DISPLAY do
-		local index = i + (InboxFrame.pageNum-1)*INBOXITEMS_TO_DISPLAY
+		local index = i + ((InboxFrame.pageNum or 1) - 1) * INBOXITEMS_TO_DISPLAY
 		local b = icons[i]
-		if index > GetInboxNumItems() then
+		if Postal.batch or index > (GetInboxNumItems() or 0) or select(13, GetInboxHeaderInfo(index)) then
 			b:Hide()
 		else
 			local f = InboxItemCanDelete(index)

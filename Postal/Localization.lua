@@ -20,6 +20,7 @@ L["AH-related mail"] = true
 L["Alts"] = true
 L["Autofill last person mailed"] = true
 L["Auto-Send on Alt-Click"] = true
+L["Auto-send requires a typed recipient or a selection from the address book. For autofilled names, click Send."] = true
 L["BlackBook"] = true
 L["Block incoming trade requests while in a mail session."] = true
 L["|cffeda55fAlt-Click|r to send this item to %s."] = true
@@ -87,6 +88,9 @@ L["Set subject field to value of coins sent if subject is blank."] = true
 L["Shows a clickable visual icon as to whether a mail will be returned or deleted on expiry."] = true
 L["Skipping"] = true
 L["Some Messages May Have Been Skipped."] = true
+L["The inbox changed. Select the messages again."] = true
+L["No mail response. Processing stopped."] = true
+L["Items to delete: %d"] = true
 L["There are %i more messages not currently shown."] = true
 L["There are %i more messages not currently shown. More should become available in %i seconds."] = true
 L["TradeBlock"] = true
@@ -495,17 +499,18 @@ end
 
 local L = AL3:NewLocale("Postal", "ruRU")
 if L then
-L["A button that collects all attachments and coins from mail."] = "Кнопка, которая собирает все монеты и вложения с почты."
-L["Add check boxes to the inbox for multiple mail operations."] = "Добавляет окно для пометки во входящей почте, для многочисленных операций."
+L["A button that collects all attachments and coins from mail."] = "Забирает вложения и деньги из писем с учётом фильтров."
+L["Add check boxes to the inbox for multiple mail operations."] = "Позволяет отметить несколько писем для открытия или возврата."
 L["Add Contact"] = "Добавить контакт"
 L["Add multiple item mail tooltips"] = "Добавить подсказку для почты с множеством вещей."
 L["Adds a contact list next to the To: field."] = "Добавляет список контактов в поле адресата."
 L["AH-related mail"] = "Аукционные письма"
 L["Alts"] = "Альты"
-L["Autofill last person mailed"] = "Ввести в строку адреса ник последнего, кому было отправлено письмо"
-L["Auto-Send on Alt-Click"] = "Автопосылка по Alt+Щелчок мыши"
-L["BlackBook"] = "Черный список"
-L["Block incoming trade requests while in a mail session."] = "Блокировать все запросы на торговлю во время отправки массовой почты"
+L["Autofill last person mailed"] = "Подставлять последнего адресата"
+L["Auto-Send on Alt-Click"] = "Автоотправка предмета по Alt + щелчок"
+L["Auto-send requires a typed recipient or a selection from the address book. For autofilled names, click Send."] = "Для автоотправки введите адресата вручную или выберите его в адресной книге. При автоподстановке нажмите «Отправить»."
+L["BlackBook"] = "Адресная книга"
+L["Block incoming trade requests while in a mail session."] = "Блокирует предложения обмена, пока открыта почта."
 L["|cffeda55fAlt-Click|r to send this item to %s."] = "|cffeda55fAlt+Щелчок|r выслать предмет в адрес %s."
 L["|cffeda55fShift-Click|r to take the contents."] = "|cffeda55fShift+Щелчок|r взять содержимое."
 L[ [=[|cFFFFCC00*|r Selected mail will be batch opened or returned to sender by clicking Open or Return.
@@ -513,60 +518,60 @@ L[ [=[|cFFFFCC00*|r Selected mail will be batch opened or returned to sender by 
 |cFFFFCC00*|r You can Ctrl-Click a checkbox to mass select or unselect every mail from that sender.
 |cFFFFCC00*|r Select will never delete any mail (mail without text is auto-deleted by the game when all attached items and gold are taken).
 |cFFFFCC00*|r Select will skip CoD mails and mails from Blizzard.
-|cFFFFCC00*|r Disable the Verbose option to stop the chat spam while opening mail.]=] ] = [=[|cFFFFCC00*|r Выбранная почта будет вся открыта или возвращена отправителю, нажав кнопку "Открыть" или "Возвращение".
-|cFFFFCC00*|r Вы можете нажать Shift-клик на 2 кнопки для масс выбора почты между этими 2 омеченными кнопками.
-|cFFFFCC00*|r Вы можете нажать Ctrl-Клик по кнопке для масс выбора или отмены выбора всей почты данного отправителя.
-|cFFFFCC00*|r Выбрав, почты некогда не будет удаляться (почта без текста авто-удаляется игрой после получения с неё приложенных к ней предметов или денег).
-|cFFFFCC00*|r Выбрав, будет пропускаться CoD почта и почта от Blizzardа.
-|cFFFFCC00*|r Отключите Детальный режим для прекращения спама в чате при открытии почты.]=]
+|cFFFFCC00*|r Disable the Verbose option to stop the chat spam while opening mail.]=] ] = [=[|cFFFFCC00*|r Отметьте письма и нажмите «Открыть» или «Вернуть». Возврат требует подтверждения.
+|cFFFFCC00*|r Отметьте первое письмо, затем с зажатым Shift отметьте последнее, чтобы выбрать весь диапазон.
+|cFFFFCC00*|r Щелчок с Ctrl устанавливает или снимает отметки для писем одного отправителя.
+|cFFFFCC00*|r Если список изменился, проверьте выбор. После получения всех вложений игра удаляет письма без текста.
+|cFFFFCC00*|r Служебные письма и письма с наложенным платежом пропускаются.
+|cFFFFCC00*|r Отключите «Детальный режим», чтобы не выводить в чат сведения о каждом письме.]=]
 L[ [=[|cFFFFCC00*|r Shift-Click to take item/money from mail.
-|cFFFFCC00*|r Alt-Click to move an item from your inventory to the current outgoing mail (same as right click in default UI).]=] ] = [=[|cFFFFCC00*|r Shift-Клик снятие с почты предметов/денег.
-|cFFFFCC00*|r Alt-Клик помещает предмет из вашего инвентаря в исходящую почту (в стандартном UI,правый-клик).]=]
+|cFFFFCC00*|r Alt-Click to move an item from your inventory to the current outgoing mail (same as right click in default UI).]=] ] = [=[|cFFFFCC00*|r Щелчок с Shift позволяет забрать содержимое письма.
+|cFFFFCC00*|r Щелчок с Alt по предмету в сумке добавляет его к исходящему письму. Если включена автоотправка, адресат указан, а черновик пуст, предмет отправится сразу.]=]
 L[ [=[|cFFFFCC00*|r Simple filters are available for various mail types.
 |cFFFFCC00*|r Shift-Click the Open All button to override the filters and take ALL mail.
 |cFFFFCC00*|r OpenAll will never delete any mail (mail without text is auto-deleted by the game when all attached items and gold are taken).
 |cFFFFCC00*|r OpenAll will skip CoD mails and mails from Blizzard.
-|cFFFFCC00*|r Disable the Verbose option to stop the chat spam while opening mail.]=] ] = [=[|cFFFFCC00*|r Простые фильтры доступны для различных типов почты.
-|cFFFFCC00*|r Shift-Клик по кнопке "Открыть все" аннулирует фильтры и снимет всю почты.
-|cFFFFCC00*|r "Открыть все" не будет удалять почту (почта без текста авто-удаляется игрой после получения с неё приложенных к ней предметов или денег).
-|cFFFFCC00*|r "Открыть все" будет пропускать платежную почту и почту от Blizzardа.
-|cFFFFCC00*|r Отключите Детальный режим для прекращения спама в чате при открытии почты.]=]
+|cFFFFCC00*|r Disable the Verbose option to stop the chat spam while opening mail.]=] ] = [=[|cFFFFCC00*|r Фильтры действуют для команды «Открыть всё» в меню Postal. У стандартной кнопки почты свои параметры.
+|cFFFFCC00*|r Чтобы обойти фильтры, выберите команду в меню с зажатым Shift.
+|cFFFFCC00*|r После получения всех вложений игра удаляет письма без текста.
+|cFFFFCC00*|r Служебные письма и письма с наложенным платежом пропускаются даже при нажатом Shift.
+|cFFFFCC00*|r Отключите «Детальный режим», чтобы не выводить в чат сведения о каждом письме.]=]
 L[ [=[|cFFFFCC00*|r This module will list your contacts, friends, guild mates, alts and track the last 10 people you mailed.
-|cFFFFCC00*|r It will also autocomplete all names in your BlackBook.]=] ] = [=[|cFFFFCC00*|r Этот модуль будет выводить список ваших контактов, друзей, товарищей гильдии, альтов и отслеживать последних 10 людей, которым вы отправили почту.
-|cFFFFCC00*|r Будут также автозаполнены все имена в вашем Черном Списке.]=]
+|cFFFFCC00*|r It will also autocomplete all names in your BlackBook.]=] ] = [=[|cFFFFCC00*|r Адресная книга содержит контакты, друзей, согильдийцев, других персонажей и десять последних адресатов.
+|cFFFFCC00*|r При вводе адресата можно использовать автодополнение.]=]
 L["Choose"] = "Выбор"
 L["Clear list"] = "Очистить список"
 L["Collected"] = "Собрано"
 L["Contacts"] = "Контакты"
 L["Copy From"] = "Копировать из"
 L["Delete"] = "Удалить"
-L["Disable Blizzard's auto-completion popup menu"] = "Выключить всплывающее меню \"Метелицы\" об авто-заполнении"
-L["DoNotWant"] = "НеХоЧу!"
-L["Enable Alt-Click to send mail"] = "Включить посылку почты по Alt+Щелчок мыши"
-L["Exclude randoms you interacted with"] = "Исключать ПУГов, с которыми вы встречались."
+L["Disable Blizzard's auto-completion popup menu"] = "Скрывать стандартный список подсказок"
+L["DoNotWant"] = "Удаление и возврат"
+L["Enable Alt-Click to send mail"] = "Добавлять предмет по Alt + щелчок"
+L["Exclude randoms you interacted with"] = "Исключать случайных знакомых"
 L["Express"] = "Доставка"
 L["Friends"] = "Друзья"
 L["Guild"] = "Гильдия"
 L["Help"] = "Справка"
-L["In Progress"] = "Обрабатывается!"
-L["Keep free space"] = "Оставлять свободное место"
-L["Mouse click short cuts for mail."] = "Щелчки мыши при открытой почте применяются как ссылки"
-L["Name auto-completion options"] = "Опции авто-заполнения имён"
+L["In Progress"] = "Обработка…"
+L["Keep free space"] = "Оставлять свободных ячеек"
+L["Mouse click short cuts for mail."] = "Быстрые действия с письмами и вложениями."
+L["Name auto-completion options"] = "Настройки автодополнения"
 L["New Profile"] = "Новый профиль"
 L["New Profile Name:"] = "Имя нового профиля:"
 L["Non-AH related mail"] = "Почта не с аукциона"
-L["Not taking more items as there are now only %d regular bagslots free."] = "Не брать больше вещей если в сумках осталось только %d свободных мест."
+L["Not taking more items as there are now only %d regular bagslots free."] = "Получение предметов остановлено. В обычных сумках осталось свободных ячеек %d."
 L["Open"] = "Открыть"
-L["OpenAll"] = "Открыть Всё"
+L["OpenAll"] = "Открыть всё"
 L["Open All"] = "Открыть всё"
 L["Open all Auction cancelled mail"] = "Открывать все письма о прерванных аукционах"
 L["Open all Auction expired mail"] = "Открывать все письма с несостоявшегося аукциона"
 L["Open all Auction successful mail"] = "Открыть все письма с успешных аукционов"
 L["Open all Auction won mail"] = "Открыть все письма с выигранным товаром"
-L["Open all mail with attachments"] = "Окрыть все письма с вложениями"
+L["Open all mail with attachments"] = "Открывать письма с вложениями"
 L["Open all Outbid on mail"] = "Открыть все письма с перебитыми ставками"
 L["Opening Speed"] = "Скорость открытия"
-L["Other options"] = "Прочие опции"
+L["Other options"] = "Другие настройки"
 L["Part %d"] = "Часть %d"
 L["Please post bugs or suggestions at the wowace forums thread at |cFF00FFFFhttp://forums.wowace.com/showthread.php?t=3909|r. When posting bugs, indicate your locale and Postal's version number v%s."] = "Пожалуйста, сообщите об ошибках или предложениях на форуме wowace |cFF00FFFFhttp://forums.wowace.com/showthread.php?t=3909|r. Во время отправки ошибки, сообщите язык вашего клиента и номер версии Postalа v%s."
 L["Prints the amount of money collected during a mail session."] = "Сообщить сумму денег, собранных за сеанс работы с почтой"
@@ -579,15 +584,18 @@ L["Reset Profile"] = "Сброс профиля"
 L["Return"] = "Вернуть"
 L["Select"] = "Выбор"
 L["Set subject field to value of coins sent if subject is blank."] = "Писать в теме письма количество монет, если тема не задана"
-L["Shows a clickable visual icon as to whether a mail will be returned or deleted on expiry."] = "Показывать кликабельную визуальную иконку, не важно была ли почта возвращена или удалена."
+L["Shows a clickable visual icon as to whether a mail will be returned or deleted on expiry."] = "Значок справа показывает, можно ли вернуть письмо или удалить его. Щелчок открывает окно подтверждения."
 L["Skipping"] = "Пропускаем"
 L["Some Messages May Have Been Skipped."] = "Некоторые сообщения могли быть пропущены."
+L["The inbox changed. Select the messages again."] = "Список писем изменился. Выберите письма заново."
+L["No mail response. Processing stopped."] = "Нет ответа от почты. Обработка остановлена."
+L["Items to delete: %d"] = "вложения (%d)"
 L["There are %i more messages not currently shown."] = "Ещё %i сообщений не показано в данный момент"
 L["There are %i more messages not currently shown. More should become available in %i seconds."] = "Ещё %i сообщений не показано в данный момент. Они будут доставлены через %i секунд."
 L["TradeBlock"] = "Блокировать торговлю"
-L["Use Postal's auto-complete"] = "Авто-завершение использования Postal'а."
+L["Use Postal's auto-complete"] = "Автодополнение Postal"
 L["Verbose mode"] = "Детальный режим"
-L["Wire"] = "Оценка"
+L["Wire"] = "Сумма в теме"
 
 return
 end
